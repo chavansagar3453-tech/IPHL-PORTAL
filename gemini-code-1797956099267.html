@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f4e79" />
+  <title>IPHL Chitradurga — Multi-Patient Lab Reporting Portal</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="mobile-mode-form">
+  <div class="topbar">
+    <div class="topbar-left">
+      <h1>IPHL Chitradurga</h1>
+      <div class="page-tabs">
+        <button class="page-tab active" type="button" data-page="cs" onclick="switchPage('cs')">1. Culture &amp; Sensitivity</button>
+        <button class="page-tab" type="button" data-page="micro" onclick="switchPage('micro')">2. Microscopy &amp; Smear</button>
+        <button class="page-tab" type="button" data-page="water" onclick="switchPage('water')">3. Water Quality (MPN / H2S)</button>
+        <button class="page-tab" type="button" data-page="ot" onclick="switchPage('ot')">4. OT Swab Culture</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <button id="btnSaveSnapshot" class="btn-primary" type="button" onclick="saveCurrentReport()">Save Snapshot</button>
+      <button class="btn-primary" type="button" onclick="openReviewModal()">Review / Search</button>
+      <button class="btn-primary" type="button" onclick="window.print()">Print / Save PDF</button>
+      <button class="btn-secondary" type="button" onclick="copyReportText()">Copy Text</button>
+      <button class="btn-secondary" type="button" onclick="downloadWordDoc()">Download .DOC</button>
+      <button class="btn-secondary" type="button" onclick="clearEntries()">Clear</button>
+      <span id="statusMsg" class="status-msg">Auto-save (selected page)</span>
+    </div>
+  </div>
+
+  <div class="patient-bar">
+    <div class="patient-bar-inner">
+      <div class="patient-pills" id="patientPills"></div>
+      <div class="patient-actions">
+        <button class="btn-add" type="button" onclick="addNewPatient()">+ Add Patient</button>
+        <button id="btnSaveAllBatch" class="btn-secondary" type="button" onclick="saveAllBatchToSnapshot()">Save All to Snapshot</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ihip-bar" id="ihipFilterBar">
+    <div class="ihip-bar-inner">
+      <div class="ihip-controls">
+        <label>Period:
+          <select id="ihipMode" onchange="onIhipModeChange()">
+            <option value="date">Date-wise</option>
+            <option value="month">Month-wise</option>
+          </select>
+        </label>
+        <label id="ihipDateWrap">Date: <input id="ihipDatePicker" type="date" onchange="updateIhipMatchCount()" /></label>
+        <label id="ihipMonthWrap" style="display:none;">Month: <input id="ihipMonthPicker" type="month" onchange="updateIhipMatchCount()" /></label>
+        <label>Page:
+          <select id="ihipPageFilter" onchange="updateIhipMatchCount()">
+            <option value="">All Pages</option>
+            <option value="cs">Culture &amp; Sensitivity</option>
+            <option value="micro">Microscopy &amp; Smear</option>
+            <option value="water">Water Quality</option>
+            <option value="ot">OT Swab Culture</option>
+          </select>
+        </label>
+      </div>
+      <div class="ihip-meta">
+        <span id="ihipMatchCount">0 matching record(s)</span>
+        <button class="btn-secondary" type="button" onclick="exportPatientDetails('date')">Download Date CSV</button>
+        <button class="btn-secondary" type="button" onclick="exportPatientDetails('month')">Download Month CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mobile-view-switch" aria-label="Mobile view mode">
+    <button id="btnMobileForm" class="mobile-view-btn active" type="button" onclick="setMobileViewMode('form')">Enter Details</button>
+    <button id="btnMobilePreview" class="mobile-view-btn" type="button" onclick="setMobileViewMode('preview')">Report Preview</button>
+  </div>
+
+  <div class="layout">
+    <div class="panel entry-panel">
+      <div id="common-patient-block">
+        <div class="section-title">Report &amp; Patient / Sample Details</div>
+        <div class="form-grid">
+          <div class="field"><label for="reportDate">Date:-</label><input id="reportDate" type="text" placeholder="DD-MM-YYYY" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="dateReceived">Date (Received)</label><input id="dateReceived" type="text" placeholder="DD/MM/YYYY" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field full"><label id="lblPatientName" for="patientName">Patient's name / Source</label><input id="patientName" type="text" placeholder="Enter patient name or water source" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field full"><label for="address">Address</label><input id="address" type="text" placeholder="Enter address" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field" id="fieldAge"><label for="age">Age</label><input id="age" type="text" placeholder="Enter age" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field" id="fieldSex"><label for="sex">Sex</label><input id="sex" type="text" placeholder="Female / Male" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="referredBy">Referred by</label><input id="referredBy" type="text" placeholder="D.H.C.T.A." oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="labNo">Lab No</label><input id="labNo" type="text" placeholder="C/s-XXXX" oninput="syncActivePatientAndPreview()" /></div>
+        </div>
+      </div>
+
+      <div id="form-cs" class="page-form-section active">
+        <div class="section-title">Culture Findings</div>
+        <div class="form-grid">
+          <div class="field"><label for="sample">Sample</label><input id="sample" type="text" placeholder="Enter sample type" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="organism">Organisms isolated</label><input id="organism" type="text" placeholder="Enter organism isolated" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field full">
+            <div class="remark-toolbar"><button id="btnRemarkCs" class="btn-add" type="button" onclick="toggleCustomRemark('remarks')">+ Add Remark</button></div>
+            <div id="remarkBoxCs" class="custom-remark-box" style="display:none;"><input id="remarks" type="text" placeholder="Enter custom remark" oninput="syncActivePatientAndPreview()" /><button class="btn-remove" type="button" onclick="clearCustomRemark('remarks')">✕</button></div>
+          </div>
+        </div>
+        <div class="section-title">Antibiotic Sensitivity Pattern:-</div>
+        <div class="table-scroll"><table class="ab-entry-table" id="sensEntryTable"><thead><tr><th>Antibiotic</th><th>Zone of Inhibition (mm)</th><th style="width:58px;">Action</th></tr></thead><tbody id="sensBody"></tbody></table></div>
+        <button class="btn-add" style="margin-top:6px;" type="button" onclick="addRow('sens')">+ Add Sensitive Antibiotic</button>
+        <div class="section-title">Resistant Antibiotics:-</div>
+        <div class="table-scroll"><table class="ab-entry-table" id="resEntryTable"><thead><tr><th>Antibiotic</th><th>Zone of Inhibition (mm)</th><th style="width:58px;">Action</th></tr></thead><tbody id="resBody"></tbody></table></div>
+        <button class="btn-add" style="margin-top:6px;" type="button" onclick="addRow('res')">+ Add Resistant Antibiotic</button>
+      </div>
+
+      <div id="form-micro" class="page-form-section">
+        <div class="section-title">Microscopy &amp; Smear Examination</div>
+        <div class="form-grid">
+          <div class="field"><label for="microSample">Sample</label><input id="microSample" type="text" placeholder="Sputum / Pus / Swab / CSF" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="stainType">Stain / Method</label><input id="stainType" type="text" placeholder="Gram Stain / ZN Stain / Wet Mount" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field full"><label for="microFindings">Microscopic Findings</label><input id="microFindings" type="text" placeholder="Enter smear / microscopy observation" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field full">
+            <div class="remark-toolbar"><button id="btnRemarkMicro" class="btn-add" type="button" onclick="toggleCustomRemark('microRemarks')">+ Add Remark</button></div>
+            <div id="remarkBoxMicro" class="custom-remark-box" style="display:none;"><input id="microRemarks" type="text" placeholder="Enter custom remark" oninput="syncActivePatientAndPreview()" /><button class="btn-remove" type="button" onclick="clearCustomRemark('microRemarks')">✕</button></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="form-water" class="page-form-section">
+        <div class="section-title">Bacteriological Water Quality</div>
+        <div class="form-grid">
+          <div class="field"><label for="waterLocation">Collection Point / Ward</label><input id="waterLocation" type="text" placeholder="Enter location / UPHC / village" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="waterSource">Water Source</label><input id="waterSource" type="text" placeholder="Tap / Borewell / Tank" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="mpnCount">MPN / 100 mL</label><input id="mpnCount" type="text" placeholder="e.g. less than 2 or 16" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field"><label for="h2sResult">H2S Test Result</label><input id="h2sResult" type="text" placeholder="Negative / Positive" oninput="syncActivePatientAndPreview()" /></div>
+          <div class="field full"><label for="waterSuitability">Potability / Remarks</label><input id="waterSuitability" type="text" placeholder="Satisfactory / Unsatisfactory for drinking" oninput="syncActivePatientAndPreview()" /></div>
+        </div>
+      </div>
+
+      <div id="form-ot" class="page-form-section">
+        <div class="section-title">OT Swab Culture — Header Details</div>
+        <div class="form-grid">
+          <div class="field"><label for="otDate">Date:-</label><input id="otDate" type="text" placeholder="DD-MM-YYYY" oninput="syncOtToCommonAndPreview()" /></div>
+          <div class="field"><label for="otLabNo">Lab No:-</label><input id="otLabNo" type="text" placeholder="C/S- 2629" oninput="syncOtToCommonAndPreview()" /></div>
+          <div class="field full"><label for="otName">Name:-</label><input id="otName" type="text" placeholder="EYE OT,DHCTA." oninput="syncOtToCommonAndPreview()" /></div>
+          <div class="field full"><label for="otAddress">Address:-</label><input id="otAddress" type="text" placeholder="DHCTA.Chitradurga." oninput="syncActivePatientAndPreview()" /></div>
+        </div>
+        <div class="section-title">OT Swab Culture Rows</div>
+        <div class="table-scroll"><table class="ab-entry-table" id="otEntryTable"><thead><tr><th style="width:56px;">Sl no.</th><th>Sample no.</th><th>Site of collection</th><th>Type of culture</th><th>Result</th><th style="width:46px;">Del</th></tr></thead><tbody id="otBody"></tbody></table></div>
+        <button class="btn-add" style="margin-top:6px;" type="button" onclick="addOtRow()">+ Add OT Swab Row</button>
+      </div>
+
+      <div class="section-title">Header Emblems &amp; Microbiologist Signature Block</div>
+      <div class="form-grid three-col">
+        <div class="field"><label for="leftLogoInput">Left Logo — IDSP</label><input id="leftLogoInput" type="file" accept="image/*" onchange="handleLogoImage('left', event)" /></div>
+        <div class="field"><label for="middleLogoInput">Middle Logo — Karnataka Emblem</label><input id="middleLogoInput" type="file" accept="image/*" onchange="handleLogoImage('middle', event)" /></div>
+        <div class="field"><label for="rightLogoInput">Right Logo — NHM / NRHM</label><input id="rightLogoInput" type="file" accept="image/*" onchange="handleLogoImage('right', event)" /></div>
+      </div>
+      <div class="field full" style="margin-top:8px;"><label for="signText">Signature Lines</label><textarea id="signText" rows="2" oninput="onSignatureOrPreviewChange()">ಜಿಲ್ಲಾ ಮೈಕ್ರೋಬಯಾಲಜಿಸ್ಟ್
+ಜಿಲ್ಲಾ ಸರ್ವೇಕ್ಷಣಾ ಘಟಕ, ಚಿತ್ರದುರ್ಗ</textarea></div>
+      <div class="field full" style="margin-top:8px;">
+        <label for="signImageInput">Signature Image (PNG / JPG)</label>
+        <input id="signImageInput" type="file" accept="image/*" onchange="handleSignImage(event)" />
+        <div class="sign-img-controls">
+          <label for="signHeight">Height (px): <input id="signHeight" type="text" value="72" style="width:60px;" oninput="updateSignHeight()" /></label>
+          <button class="btn-remove" type="button" onclick="removeSignImage()">Remove Image</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel preview-panel">
+      <div class="report-sheet" id="reportSheet">
+        <div class="gov-header">
+          <div class="gov-emblems-row" id="govEmblemsBox">
+            <div class="emblem-slot left"><img id="pLeftLogoImg" alt="IDSP Logo" /><div class="emblem-badge" id="leftLogoDefault"><span>IDSP</span></div></div>
+            <div class="emblem-slot center"><img id="pMiddleLogoImg" alt="Karnataka Emblem" /><div class="emblem-badge" id="middleLogoDefault"><span>KARNATAKA</span></div></div>
+            <div class="emblem-slot right"><img id="pRightLogoImg" alt="NHM Logo" /><div class="emblem-badge" id="rightLogoDefault"><span>NHM</span></div></div>
+          </div>
+          <div class="k1">ಕರ್ನಾಟಕ ಸರ್ಕಾರ</div>
+          <div class="k2">ಜಿಲ್ಲಾ ಸಂಯೋಜಿತ ಸಾರ್ವಜನಿಕ ಆರೋಗ್ಯ ಪ್ರಯೋಗಶಾಲೆ</div>
+          <div class="k3">ಜಿಲ್ಲಾ ಸರ್ವೇಕ್ಷಣಾ ಘಟಕ, ಚಿತ್ರದುರ್ಗ</div>
+          <div class="k4">e-mail: idspchitradurga@gmail.com &nbsp;|&nbsp; Phone No: 08194-235657</div>
+        </div>
+        <div id="preview-common-header">
+          <div class="report-date-line">Date:- <span id="pReportDate"></span></div>
+          <table class="preview-table"><tbody>
+            <tr><td class="lbl" id="pPatientNameLabel">Patient's name</td><td colspan="3">: <span id="pPatientName"></span></td></tr>
+            <tr><td class="lbl">Address</td><td colspan="3">: <span id="pAddress"></span></td></tr>
+            <tr id="previewAgeSexRow"><td class="lbl">Age</td><td>: <span id="pAge"></span></td><td class="lbl">Sex</td><td>: <span id="pSex"></span></td></tr>
+            <tr><td class="lbl">Referred by</td><td>: <span id="pReferredBy"></span></td><td class="lbl">Lab No</td><td>: <span id="pLabNo"></span></td></tr>
+            <tr><td class="lbl">Date (Received)</td><td colspan="3">: <span id="pDateReceived"></span></td></tr>
+          </tbody></table>
+        </div>
+        <div id="preview-cs" class="report-page active">
+          <div class="report-heading">MICROBIOLOGY CULTURE AND SENSITIVITY REPORT</div>
+          <table class="preview-table"><tbody>
+            <tr><td class="lbl">Sample</td><td>: <span id="pSample"></span></td></tr>
+            <tr><td class="lbl">Organisms isolated</td><td>: <span id="pOrganism"></span></td></tr>
+            <tr id="pRemarksRow" style="display:none;"><td class="lbl">Remarks</td><td>: <span id="pRemarks"></span></td></tr>
+          </tbody></table>
+          <div class="sub-heading">Antibiotic sensitivity pattern:-</div>
+          <table class="preview-table"><thead><tr><th style="width:52%;">Antibiotic</th><th>Zone of Inhibition (mm)</th></tr></thead><tbody id="pSensBody"></tbody></table>
+          <div class="sub-heading">Resistant Antibiotics:-</div>
+          <table class="preview-table"><thead><tr><th style="width:52%;">Antibiotic</th><th>Zone of Inhibition (mm)</th></tr></thead><tbody id="pResBody"></tbody></table>
+        </div>
+        <div id="preview-micro" class="report-page">
+          <div class="report-heading">MICROSCOPY AND SMEAR EXAMINATION REPORT</div>
+          <table class="preview-table"><tbody>
+            <tr><td class="lbl">Sample</td><td>: <span id="pMicroSample"></span></td></tr>
+            <tr><td class="lbl">Stain / Method</td><td>: <span id="pStainType"></span></td></tr>
+            <tr><td class="lbl">Findings</td><td>: <span id="pMicroFindings"></span></td></tr>
+            <tr id="pMicroRemarksRow" style="display:none;"><td class="lbl">Remarks</td><td>: <span id="pMicroRemarks"></span></td></tr>
+          </tbody></table>
+        </div>
+        <div id="preview-water" class="report-page">
+          <div class="report-heading">BACTERIOLOGICAL WATER QUALITY REPORT</div>
+          <table class="preview-table"><tbody>
+            <tr><td class="lbl">Collection Point</td><td>: <span id="pWaterLocation"></span></td></tr>
+            <tr><td class="lbl">Water Source</td><td>: <span id="pWaterSource"></span></td></tr>
+            <tr><td class="lbl">MPN / 100 mL</td><td>: <span id="pMpnCount"></span></td></tr>
+            <tr><td class="lbl">H2S Test Result</td><td>: <span id="pH2sResult"></span></td></tr>
+            <tr><td class="lbl">Remarks</td><td>: <span id="pWaterSuitability"></span></td></tr>
+          </tbody></table>
+        </div>
+        <div id="preview-ot" class="report-page">
+          <div class="report-heading">OT SWAB CULTURE REPORT</div>
+          <div class="sub-heading">OT Swab Surveillance Findings:-</div>
+          <table class="preview-table"><thead><tr><th class="center-cell" style="width:8%;">Sl no.</th><th class="center-cell" style="width:16%;">Sample no.</th><th class="center-cell" style="width:18%;">Site of collection</th><th style="width:23%;">Type of culture</th><th style="width:35%;">Result</th></tr></thead><tbody id="pOtBody"></tbody></table>
+        </div>
+        <div class="sign-block"><div class="sign-inner"><div class="sign-img-box"><img id="pSignImg" alt="Signature" /></div><div class="sign-text-lines" id="pSign">ಜಿಲ್ಲಾ ಮೈಕ್ರೋಬಯಾಲಜಿಸ್ಟ್
+ಜಿಲ್ಲಾ ಸರ್ವೇಕ್ಷಣಾ ಘಟಕ, ಚಿತ್ರದುರ್ಗ</div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="combinedPdfPrintContainer" aria-hidden="true"></div>
+
+  <div id="reviewModal" class="modal-backdrop" onclick="backdropClose(event)">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="reviewModalTitle">Review Saved Reports — Search by Patient Name, Sample Name &amp; Lab No</h2>
+        <div class="modal-header-actions">
+          <span id="selectedCountBadge" class="selection-badge">0 selected</span>
+          <button id="btnSaveSelectedPdf" class="btn-primary" type="button" onclick="saveSelectedAsPdf()">Save Selected as PDF</button>
+          <button id="btnCleanRecycleBin" class="btn-remove" type="button" style="display:none;" onclick="cleanRecycleBin()">Clean Recycle Bin</button>
+          <button class="btn-remove" type="button" onclick="closeReviewModal()">Close</button>
+        </div>
+      </div>
+      <div class="modal-subtabs">
+        <div class="modal-subtab-group">
+          <button id="tabSavedReports" class="modal-subtab active" type="button" onclick="switchReviewTab('saved')">Saved Snapshots</button>
+          <button id="tabRecycleBin" class="modal-subtab" type="button" onclick="switchReviewTab('recycle')">Recycle Bin (<span id="recycleBinCount">0</span>)</button>
+        </div>
+      </div>
+      <div class="search-bar">
+        <div class="field"><label for="searchPatient">Patient / OT Unit Name</label><input id="searchPatient" type="text" placeholder="Search name..." oninput="renderSearchResults()" /></div>
+        <div class="field"><label for="searchSample">Sample Name</label><input id="searchSample" type="text" placeholder="Sputum, Pus, Tap, Swab..." oninput="renderSearchResults()" /></div>
+        <div class="field"><label for="searchLabNo">Lab No</label><input id="searchLabNo" type="text" placeholder="Search lab no..." oninput="renderSearchResults()" /></div>
+        <div class="field"><label for="searchScope">Record Source</label><select id="searchScope" onchange="renderSearchResults()"><option value="saved">Saved Snapshots Only</option><option value="all">All Saved Snapshots</option></select></div>
+        <div class="field"><label for="searchPageFilter">Report Page</label><select id="searchPageFilter" onchange="renderSearchResults()"><option value="">All Pages</option><option value="cs">Culture &amp; Sensitivity</option><option value="micro">Microscopy &amp; Smear</option><option value="water">Water Quality</option><option value="ot">OT Swab Culture</option></select></div>
+        <button class="btn-secondary" type="button" onclick="resetSearchFilters()">Reset</button>
+      </div>
+      <div class="table-scroll">
+        <table class="results-table"><thead><tr><th style="width:44px;text-align:center;"><input id="selectAllResults" type="checkbox" onchange="toggleSelectAllResults(this.checked)" /></th><th>Source</th><th>Page</th><th>Patient / OT Unit Name</th><th>Sample</th><th>Lab No</th><th>Date</th><th style="width:195px;">Actions</th></tr></thead><tbody id="savedResultsBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
